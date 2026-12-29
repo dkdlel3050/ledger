@@ -168,7 +168,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <button type="button" id="authModeSignup">처음 가입</button>
     </div>
     <label class="lbl" for="authEmail">이메일</label>
-    <input id="authEmail" class="field" type="email" autocomplete="email" placeholder="dkdlel3050@gmail.com">
+    <input id="authEmail" class="field" type="email" autocomplete="email" placeholder="이메일 주소를 직접 입력해 주세요">
     <label class="lbl" for="authPw">비밀번호</label>
     <input id="authPw" class="field" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)">
     <div class="actions">
@@ -187,6 +187,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <nav class="tabs" role="tablist">
       <button type="button" class="tab on" data-tab="ledger">장부</button>
       <button type="button" class="tab" data-tab="monthly">월별</button>
+      <button type="button" class="tab" data-tab="clients">거래처</button>
       <button type="button" class="tab" data-tab="invoice">청구서</button>
       <button type="button" class="tab" data-tab="settings">설정</button>
     </nav>
@@ -236,6 +237,13 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <p style="font-size:12.5px;color:var(--quiet);margin-top:10px;line-height:1.5">
       ※ 법적 효력이 있는 전자세금계산서는 국세청 홈택스(또는 공인 서비스)에서 발행해야 해요. 여기서는 거래처 사업자번호·이메일을 모아 두고 발행 여부를 체크하거나, 엑셀로 뽑아 옮기는 용도로 쓰실 수 있어요.
     </p>
+  </section>
+
+  <section id="tab-clients" hidden>
+    <div class="actions" style="margin-top:6px;margin-bottom:12px">
+      <button type="button" class="btn-key" id="btnNewClient">+ 새 거래처 추가</button>
+    </div>
+    <div id="clientList" class="list"></div>
   </section>
 
   <section id="tab-invoice" hidden>
@@ -299,6 +307,8 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <button type="button" id="eTypeSale" class="on">매출</button>
     <button type="button" id="eTypeBuy">매입</button>
   </div>
+  <label class="lbl" for="eClientPick">저장된 거래처에서 불러오기 (선택)</label>
+  <select id="eClientPick" class="field"><option value="">직접 입력</option></select>
   <div class="row2">
     <div>
       <label class="lbl" for="eDate">날짜</label>
@@ -357,6 +367,8 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="sheet-title" id="invSheetTitle">청구서 작성</div>
     <button type="button" class="iconbtn" data-close>×</button>
   </div>
+  <label class="lbl" for="iClientPick">저장된 거래처에서 불러오기 (선택)</label>
+  <select id="iClientPick" class="field"><option value="">직접 입력</option></select>
   <div class="row2">
     <div>
       <label class="lbl" for="iNo">청구서 번호</label>
@@ -402,6 +414,43 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   </div>
 </div>
 
+<div id="clientSheet" class="sheet" aria-hidden="true">
+  <div class="sheet-head">
+    <div class="sheet-title" id="clientSheetTitle">거래처 추가</div>
+    <button type="button" class="iconbtn" data-close>×</button>
+  </div>
+  <label class="lbl" for="cName">거래처명 (상호)</label>
+  <input id="cName" class="field" placeholder="예: OO상사">
+  <div class="row2">
+    <div>
+      <label class="lbl" for="cBizNo">사업자등록번호</label>
+      <input id="cBizNo" class="field" placeholder="000-00-00000">
+    </div>
+    <div>
+      <label class="lbl" for="cOwner">대표자 / 담당자</label>
+      <input id="cOwner" class="field" placeholder="예: 김담당">
+    </div>
+  </div>
+  <div class="row2">
+    <div>
+      <label class="lbl" for="cEmail">세금계산서 이메일</label>
+      <input id="cEmail" class="field" type="email" placeholder="tax@company.com">
+    </div>
+    <div>
+      <label class="lbl" for="cPhone">연락처</label>
+      <input id="cPhone" class="field" placeholder="010-0000-0000">
+    </div>
+  </div>
+  <label class="lbl" for="cAddr">주소 (선택)</label>
+  <input id="cAddr" class="field" placeholder="거래처 주소">
+  <label class="lbl" for="cMemo">메모 (선택)</label>
+  <textarea id="cMemo" class="field" placeholder="결제 조건, 담당자 메모 등"></textarea>
+  <div class="actions">
+    <button type="button" id="cDelete" class="btn-danger" hidden>삭제</button>
+    <button type="button" id="cSave" class="btn-key">저장</button>
+  </div>
+</div>
+
 <div id="invPreviewSheet" class="sheet" aria-hidden="true">
   <div class="sheet-head">
     <div class="sheet-title">청구서 미리보기</div>
@@ -429,10 +478,13 @@ let state = {
   month: currentYM(),
   filter: 'all',
   entries: [],
+  clients: [],
   invoices: [],
   profile: { biz_name:'', owner_name:'', biz_no:'', phone:'', email:'', address:'', bank:'' },
   editingEntryId: null,
   entryDeleteArmed: false,
+  editingClientId: null,
+  clientDeleteArmed: false,
   editingInvId: null,
   invDeleteArmed: false,
   previewInvId: null,
@@ -556,15 +608,18 @@ async function loadAll(){
   if (!state.user) return;
   setSync('sync', '불러오는 중');
   try{
-    const [eRes, iRes, pRes] = await Promise.all([
+    const [eRes, cRes, iRes, pRes] = await Promise.all([
       sb.from('ledger_entries').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('ledger_clients').select('*').order('name', { ascending: true }),
       sb.from('ledger_invoices').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
       sb.from('ledger_profile').select('*').eq('user_id', state.user.id).maybeSingle(),
     ]);
     if (eRes.error) throw eRes.error;
+    if (cRes.error) throw cRes.error;
     if (iRes.error) throw iRes.error;
     if (pRes.error) throw pRes.error;
     state.entries = eRes.data || [];
+    state.clients = cRes.data || [];
     state.invoices = iRes.data || [];
     state.profile = pRes.data || { biz_name:'', owner_name:'', biz_no:'', phone:'', email:'', address:'', bank:'' };
     renderProfileForm();
@@ -582,7 +637,7 @@ document.querySelectorAll('.tab').forEach(btn => {
   btn.onclick = () => {
     state.tab = btn.dataset.tab;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b === btn));
-    ['ledger','monthly','invoice','settings'].forEach(t => {
+    ['ledger','monthly','clients','invoice','settings'].forEach(t => {
       document.getElementById('tab-' + t).hidden = state.tab !== t;
     });
     updateFab();
@@ -624,7 +679,59 @@ function render(){
   document.getElementById('monthLabelM').textContent = ymLabel(state.month);
   renderLedger();
   renderMonthly();
+  renderClients();
+  renderClientPickers();
   renderInvoices();
+}
+
+function renderClientPickers(){
+  const opts = '<option value="">직접 입력</option>' + state.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  document.getElementById('eClientPick').innerHTML = opts;
+  document.getElementById('iClientPick').innerHTML = opts;
+}
+
+function renderClients(){
+  const wrap = document.getElementById('clientList');
+  if (!state.clients.length){
+    wrap.innerHTML = '<div class="empty">아직 등록된 거래처가 없어요.<br>위 버튼으로 자주 거래하는 곳을 저장해 두면 매출·청구서 쓸 때 자동으로 채워져요.</div>';
+    return;
+  }
+  const stats = Object.create(null);
+  for (const e of state.entries){
+    const k = (e.client || '').trim();
+    if (!k) continue;
+    if (!stats[k]) stats[k] = { sale:0, buy:0, unpaid:0, count:0 };
+    const c = calcVat(e.amount, e.vat_mode);
+    if (e.type === 'sale'){
+      stats[k].sale += c.total;
+      if (!e.paid) stats[k].unpaid += c.total;
+    } else {
+      stats[k].buy += c.total;
+    }
+    stats[k].count += 1;
+  }
+  wrap.innerHTML = state.clients.map(cl => {
+    const st = stats[cl.name] || { sale:0, buy:0, unpaid:0, count:0 };
+    const subParts = [];
+    if (cl.biz_no) subParts.push(cl.biz_no);
+    if (cl.owner_name) subParts.push(cl.owner_name);
+    if (cl.email) subParts.push(cl.email);
+    return `
+      <button type="button" class="entry" data-cid="${esc(cl.id)}">
+        <div class="entry-main">
+          <div class="entry-top">
+            <span class="entry-client">${esc(cl.name)}</span>
+            ${st.unpaid > 0 ? `<span class="tag amber">미수 ${won(st.unpaid)}원</span>` : ''}
+          </div>
+          <div class="entry-sub">${esc(subParts.join(' · ') || '사업자번호·이메일 미입력')}</div>
+        </div>
+        <div class="entry-right">
+          <div class="entry-amt">${won(st.sale)}원</div>
+          <div class="entry-vat">매입 ${won(st.buy)}원 · ${st.count}건</div>
+        </div>
+      </button>`;
+  }).join('');
+  wrap.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => openClientSheet(b.dataset.cid));
 }
 
 function monthEntries(){
@@ -743,6 +850,73 @@ function renderInvoices(){
   }).join('');
   wrap.querySelectorAll('[data-iid]').forEach(b => b.onclick = () => openInvPreview(b.dataset.iid));
 }
+
+/* Client Picker & Sheet */
+document.getElementById('eClientPick').addEventListener('change', ev => {
+  const c = state.clients.find(x => x.id === ev.target.value);
+  if (!c) return;
+  document.getElementById('eClient').value = c.name || '';
+  document.getElementById('eBizNo').value = c.biz_no || '';
+  document.getElementById('eEmail').value = c.email || '';
+});
+document.getElementById('iClientPick').addEventListener('change', ev => {
+  const c = state.clients.find(x => x.id === ev.target.value);
+  if (!c) return;
+  document.getElementById('iClient').value = c.name || '';
+  document.getElementById('iBizNo').value = c.biz_no || '';
+  document.getElementById('iEmail').value = c.email || '';
+});
+document.getElementById('btnNewClient').onclick = () => openClientSheet(null);
+function openClientSheet(id){
+  state.editingClientId = id;
+  state.clientDeleteArmed = false;
+  const delBtn = document.getElementById('cDelete');
+  delBtn.textContent = '삭제';
+  const cl = id ? state.clients.find(x => x.id === id) : null;
+  document.getElementById('clientSheetTitle').textContent = cl ? '거래처 수정' : '거래처 추가';
+  document.getElementById('cName').value = cl ? (cl.name || '') : '';
+  document.getElementById('cBizNo').value = cl ? (cl.biz_no || '') : '';
+  document.getElementById('cOwner').value = cl ? (cl.owner_name || '') : '';
+  document.getElementById('cEmail').value = cl ? (cl.email || '') : '';
+  document.getElementById('cPhone').value = cl ? (cl.phone || '') : '';
+  document.getElementById('cAddr').value = cl ? (cl.address || '') : '';
+  document.getElementById('cMemo').value = cl ? (cl.memo || '') : '';
+  delBtn.hidden = !cl;
+  openSheet('clientSheet');
+}
+document.getElementById('cSave').onclick = async () => {
+  const name = document.getElementById('cName').value.trim();
+  if (!name){ toast('거래처명을 입력해 주세요.'); return; }
+  const payload = {
+    id: state.editingClientId || uid('cli'),
+    user_id: state.user.id,
+    name,
+    biz_no: document.getElementById('cBizNo').value.trim(),
+    owner_name: document.getElementById('cOwner').value.trim(),
+    email: document.getElementById('cEmail').value.trim(),
+    phone: document.getElementById('cPhone').value.trim(),
+    address: document.getElementById('cAddr').value.trim(),
+    memo: document.getElementById('cMemo').value.trim(),
+  };
+  setSync('sync', '저장 중');
+  const { error } = await sb.from('ledger_clients').upsert(payload);
+  if (error){ setSync('err', '저장 오류'); toast('저장 실패: ' + error.message); return; }
+  closeAllSheets();
+  toast('거래처를 저장했어요!');
+  await loadAll();
+};
+document.getElementById('cDelete').onclick = async () => {
+  if (!state.clientDeleteArmed){
+    state.clientDeleteArmed = true;
+    document.getElementById('cDelete').textContent = '한 번 더 누르면 삭제';
+    return;
+  }
+  const { error } = await sb.from('ledger_clients').delete().eq('id', state.editingClientId);
+  if (error){ toast('삭제 실패: ' + error.message); return; }
+  closeAllSheets();
+  toast('거래처를 삭제했어요.');
+  await loadAll();
+};
 
 /* Entry Sheet */
 fabAdd.onclick = () => openEntrySheet(null);
