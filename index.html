@@ -131,7 +131,7 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .cpick-clear:hover{background:var(--fill)}
 .cpick-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgb(0 0 0 / .16);max-height:220px;overflow-y:auto;padding:4px}
 .cpick-item{width:100%;text-align:left;padding:9px 11px;border-radius:10px;display:flex;flex-direction:column;gap:2px}
-.cpick-item:hover,.cpick-item:focus{background:var(--fill);outline:none}
+.cpick-item:hover,.cpick-item:focus,.cpick-item.active{background:var(--fill);outline:none}
 .cpick-name{font-size:14.5px;font-weight:700;color:var(--text)}
 .cpick-sub{font-size:12px;color:var(--quiet)}
 .cpick-empty{padding:12px;text-align:center;font-size:13px;color:var(--quiet)}
@@ -874,6 +874,19 @@ function renderClientPickers(){
   });
 }
 
+const cpickActive = { e: -1, q: -1, i: -1 };
+
+function setActiveClientItem(prefix, idx){
+  const listEl = document.getElementById(prefix + 'ClientList');
+  if (!listEl) return;
+  const items = Array.from(listEl.querySelectorAll('.cpick-item'));
+  if (!items.length){ cpickActive[prefix] = -1; return; }
+  const next = ((idx % items.length) + items.length) % items.length;
+  cpickActive[prefix] = next;
+  items.forEach((el, i) => el.classList.toggle('active', i === next));
+  items[next].scrollIntoView({ block: 'nearest' });
+}
+
 function drawClientDropdown(prefix){
   const input = document.getElementById(prefix + 'ClientSearch');
   const clearBtn = document.getElementById(prefix + 'ClientClear');
@@ -887,22 +900,27 @@ function drawClientDropdown(prefix){
   }
   const matches = matchClients(input.value);
   if (!matches.length){
+    cpickActive[prefix] = -1;
     listEl.innerHTML = '<div class="cpick-empty">일치하는 거래처가 없어요. 아래 칸에 직접 입력해 주세요.</div>';
     listEl.hidden = false;
     return;
   }
-  listEl.innerHTML = matches.map(c => {
+  listEl.innerHTML = matches.map((c, idx) => {
     const sub = [
       c.owner_name ? '대표 ' + c.owner_name : '',
       c.contact_name ? '담당 ' + c.contact_name : '',
       c.biz_no || ''
     ].filter(Boolean).join(' · ');
-    return `<button type="button" class="cpick-item" data-cid="${esc(c.id)}">
+    return `<button type="button" class="cpick-item${idx === 0 ? ' active' : ''}" data-cid="${esc(c.id)}" data-idx="${idx}">
       <span class="cpick-name">${esc(c.name)}</span>
       ${sub ? `<span class="cpick-sub">${esc(sub)}</span>` : ''}
     </button>`;
   }).join('');
+  cpickActive[prefix] = 0;
   listEl.querySelectorAll('.cpick-item').forEach(btn => {
+    btn.addEventListener('mouseenter', () => {
+      setActiveClientItem(prefix, Number(btn.dataset.idx));
+    });
     btn.addEventListener('mousedown', ev => {
       ev.preventDefault();
       pickClient(prefix, btn.dataset.cid);
@@ -1136,12 +1154,29 @@ function renderInvoices(){
   input.addEventListener('focus', () => drawClientDropdown(prefix));
   input.addEventListener('input', () => drawClientDropdown(prefix));
   input.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape') listEl.hidden = true;
+    if (ev.isComposing) return;
+    if (ev.key === 'ArrowDown'){
+      ev.preventDefault();
+      if (listEl.hidden){ drawClientDropdown(prefix); return; }
+      setActiveClientItem(prefix, (cpickActive[prefix] < 0 ? 0 : cpickActive[prefix] + 1));
+      return;
+    }
+    if (ev.key === 'ArrowUp'){
+      ev.preventDefault();
+      if (listEl.hidden){ drawClientDropdown(prefix); return; }
+      setActiveClientItem(prefix, (cpickActive[prefix] < 0 ? -1 : cpickActive[prefix] - 1));
+      return;
+    }
+    if (ev.key === 'Escape'){
+      listEl.hidden = true;
+      cpickActive[prefix] = -1;
+      return;
+    }
     if (ev.key === 'Enter'){
-      const first = listEl.querySelector('.cpick-item');
-      if (!listEl.hidden && first){
+      const target = listEl.querySelector('.cpick-item.active') || listEl.querySelector('.cpick-item');
+      if (!listEl.hidden && target){
         ev.preventDefault();
-        pickClient(prefix, first.dataset.cid);
+        pickClient(prefix, target.dataset.cid);
       }
     }
   });
