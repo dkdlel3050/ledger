@@ -118,8 +118,8 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .scrim{position:fixed;inset:0;background:rgb(0 0 0 / .45);opacity:0;pointer-events:none;transition:opacity .18s;z-index:20}
 .scrim.open{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-width:680px;margin:0 auto;z-index:21;background:var(--ground);border-radius:24px 24px 0 0;max-height:92vh;overflow-y:auto;transform:translateY(105%);transition:transform .2s;padding:10px 18px calc(24px + env(safe-area-inset-bottom));visibility:hidden}
-@media (min-width:760px){.sheet{top:50%;bottom:auto;left:50%;right:auto;width:620px;border-radius:24px;transform:translate(-50%,-44%) scale(.97);opacity:0;transition:opacity .18s,transform .18s}.sheet.open{transform:translate(-50%,-50%) scale(1);opacity:1}}
 .sheet.open{transform:translateY(0);visibility:visible}
+@media (min-width:760px){.sheet{top:50%;bottom:auto;left:50%;right:auto;margin:0;width:620px;max-width:calc(100vw - 32px);max-height:88vh;border-radius:24px;padding:16px 22px 24px;transform:translate(-50%,-44%) scale(.97);opacity:0;transition:opacity .18s,transform .18s}.sheet.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:4px 0 10px;position:sticky;top:0;background:var(--ground);z-index:2}
 .sheet-title{font-size:17px;font-weight:800}
 
