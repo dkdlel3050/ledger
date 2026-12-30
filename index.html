@@ -1606,13 +1606,115 @@ function renderQuoteItems(){
   const wrap = document.getElementById('quoteItemsWrap');
   wrap.innerHTML = state.quoteItems.map((it, idx) => `
     <div class="inv-item">
-      <input class="field" placeholder="품명" value="${esc(it.name)}" data-idx="${idx}" data-k="name">
+      <div class="cpick">
+        <input class="field" autocomplete="off" placeholder="품명 검색/입력" value="${esc(it.name)}" data-idx="${idx}" data-k="name">
+        <div class="cpick-list" data-qitem-list="${idx}" hidden></div>
+      </div>
       <input class="field" inputmode="numeric" placeholder="수량" value="${esc(it.qty)}" data-idx="${idx}" data-k="qty">
       <input class="field" inputmode="numeric" placeholder="단가" value="${esc(it.price)}" data-idx="${idx}" data-k="price">
       <button type="button" data-qdel="${idx}" style="font-size:18px;color:var(--quiet)">×</button>
     </div>`).join('');
   wrap.querySelectorAll('input').forEach(inp => {
-    inp.oninput = () => { state.quoteItems[inp.dataset.idx][inp.dataset.k] = inp.value; };
+    const idx = Number(inp.dataset.idx);
+    const k = inp.dataset.k;
+    if (k !== 'name'){
+      inp.oninput = () => { state.quoteItems[idx][k] = inp.value; };
+    } else {
+      inp._activeIdx = -1;
+      const setActive = (nextIdx) => {
+        const listEl = wrap.querySelector(`[data-qitem-list="${idx}"]`);
+        if (!listEl) return;
+        const rows = Array.from(listEl.querySelectorAll('.cpick-item'));
+        if (!rows.length){ inp._activeIdx = -1; return; }
+        const norm = ((nextIdx % rows.length) + rows.length) % rows.length;
+        inp._activeIdx = norm;
+        rows.forEach((el, i) => el.classList.toggle('active', i === norm));
+        rows[norm].scrollIntoView({ block: 'nearest' });
+      };
+      const drawQuoteItemDropdown = (rowIdx, query) => {
+        const listEl = wrap.querySelector(`[data-qitem-list="${rowIdx}"]`);
+        if (!listEl) return;
+        if (!state.items || !state.items.length){
+          inp._activeIdx = -1;
+          listEl.innerHTML = '<div class="cpick-empty">등록된 품목이 없어요.</div>';
+          listEl.hidden = false;
+          return;
+        }
+        const matches = matchItemsForPicker(query);
+        if (!matches.length){
+          inp._activeIdx = -1;
+          listEl.innerHTML = '<div class="cpick-empty">일치하는 품목이 없어요. 직접 입력해도 돼요.</div>';
+          listEl.hidden = false;
+          return;
+        }
+        listEl.innerHTML = matches.map((item, mi) => {
+          const st = computeStockByItem(item.id);
+          const sub = [
+            item.sku || '',
+            `재고 ${won(st.totalQty)}${item.unit || '개'}`,
+            num(item.default_sell_price) > 0 ? `입고가 ${won(item.default_sell_price)}원` : ''
+          ].filter(Boolean).join(' · ');
+          return `<button type="button" class="cpick-item${mi === 0 ? ' active' : ''}" data-itname="${esc(item.name)}" data-mi="${mi}">
+            <span class="cpick-name">${esc(item.name)}</span>
+            <span class="cpick-sub">${esc(sub)}</span>
+          </button>`;
+        }).join('');
+        inp._activeIdx = 0;
+        listEl.querySelectorAll('.cpick-item').forEach(btn => {
+          btn.addEventListener('mouseenter', () => setActive(Number(btn.dataset.mi)));
+          btn.addEventListener('mousedown', ev => {
+            ev.preventDefault();
+            const pickedName = btn.dataset.itname || '';
+            state.quoteItems[rowIdx].name = pickedName;
+            inp.value = pickedName;
+            listEl.hidden = true;
+          });
+        });
+        listEl.hidden = false;
+      };
+      inp.oninput = () => {
+        state.quoteItems[idx][k] = inp.value;
+        drawQuoteItemDropdown(idx, inp.value);
+      };
+      inp.addEventListener('focus', () => drawQuoteItemDropdown(idx, inp.value));
+      inp.addEventListener('blur', () => setTimeout(() => {
+        const listEl = wrap.querySelector(`[data-qitem-list="${idx}"]`);
+        if (listEl) listEl.hidden = true;
+      }, 120));
+      inp.addEventListener('keydown', ev => {
+        if (ev.isComposing) return;
+        const listEl = wrap.querySelector(`[data-qitem-list="${idx}"]`);
+        if (!listEl) return;
+        if (ev.key === 'ArrowDown'){
+          if (listEl.hidden) drawQuoteItemDropdown(idx, inp.value);
+          else setActive(inp._activeIdx + 1);
+          ev.preventDefault();
+          return;
+        }
+        if (ev.key === 'ArrowUp'){
+          if (listEl.hidden) drawQuoteItemDropdown(idx, inp.value);
+          else setActive(inp._activeIdx - 1);
+          ev.preventDefault();
+          return;
+        }
+        if (ev.key === 'Escape'){
+          listEl.hidden = true;
+          ev.preventDefault();
+          return;
+        }
+        if (ev.key === 'Enter' && !listEl.hidden){
+          const rows = listEl.querySelectorAll('.cpick-item');
+          const target = (inp._activeIdx >= 0 && rows[inp._activeIdx]) ? rows[inp._activeIdx] : rows[0];
+          if (target){
+            ev.preventDefault();
+            const pickedName = target.dataset.itname || '';
+            state.quoteItems[idx].name = pickedName;
+            inp.value = pickedName;
+            listEl.hidden = true;
+          }
+        }
+      });
+    }
   });
   wrap.querySelectorAll('[data-qdel]').forEach(b => {
     b.onclick = () => {
