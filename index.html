@@ -417,6 +417,26 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   </div>
   <label class="lbl" for="eItem">항목 / 품명</label>
   <input id="eItem" class="field" placeholder="예: 홈페이지 제작, 디자인 납품">
+  <div id="eStockBox" style="margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--fill)" hidden>
+    <label class="lbl" for="eItemSearch" style="margin-top:0">품목 검색 (선택 · 저장 시 재고 자동 입고)</label>
+    <div class="cpick" id="eItemPickWrap">
+      <input id="eItemSearch" class="field cpick-input" type="text" autocomplete="off" placeholder="품목명·규격 검색">
+      <button type="button" id="eItemClear" class="cpick-clear" aria-label="검색어 지우기" hidden>×</button>
+      <div id="eItemList" class="cpick-list" hidden></div>
+    </div>
+    <input type="hidden" id="eItemId">
+    <div id="eStockInfo" style="font-size:12px;color:var(--quiet);margin-top:6px" hidden></div>
+    <div class="row2" id="eStockFields" style="margin-top:4px" hidden>
+      <div>
+        <label class="lbl" for="eStockQty">입고 수량</label>
+        <input id="eStockQty" class="field" inputmode="decimal" placeholder="0">
+      </div>
+      <div>
+        <label class="lbl" for="eStockUnitCost">입고 단가 (원)</label>
+        <input id="eStockUnitCost" class="field" inputmode="numeric" placeholder="0">
+      </div>
+    </div>
+  </div>
   <div class="row2">
     <div>
       <label class="lbl" for="eAmount">금액 (원)</label>
@@ -654,7 +674,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <input id="itUnit" class="field" placeholder="개, 박스, EA 등" value="개">
     </div>
     <div>
-      <label class="lbl" for="itSellPrice">기본 판매가 (원, 선택)</label>
+      <label class="lbl" for="itSellPrice">입고가 (원, 선택)</label>
       <input id="itSellPrice" class="field" inputmode="numeric" placeholder="0">
     </div>
   </div>
@@ -1388,6 +1408,8 @@ function setEntryType(t){
   document.getElementById('eTypeBuy').classList.toggle('on', t === 'purchase');
   const hBtn = document.getElementById('eCopyHometax');
   if (hBtn) hBtn.hidden = t !== 'sale';
+  const sBox = document.getElementById('eStockBox');
+  if (sBox) sBox.hidden = t !== 'purchase';
 }
 document.getElementById('eAmount').addEventListener('input', ev => {
   const digits = ev.target.value.replace(/[^\d]/g,'');
@@ -1407,6 +1429,7 @@ function openEntrySheet(id){
   const e = id ? state.entries.find(x => x.id === id) : null;
   document.getElementById('entrySheetTitle').textContent = e ? '기록 수정' : (state.tab === 'purchase' ? '매입 기록 추가' : '매출 기록 추가');
   resetClientPicker('e');
+  resetEntryItemPicker();
   setEntryType(e ? e.type : (state.tab === 'purchase' ? 'purchase' : 'sale'));
   document.getElementById('eDate').value = e ? e.date : todayStr();
   document.getElementById('eClient').value = e ? e.client : '';
@@ -1418,6 +1441,14 @@ function openEntrySheet(id){
   document.getElementById('ePaid').checked = e ? !!e.paid : false;
   document.getElementById('eTaxIssued').checked = e ? !!e.tax_issued : false;
   document.getElementById('eMemo').value = e ? (e.memo || '') : '';
+  if (e && e.type === 'purchase'){
+    const linked = (state.stockLots || []).find(s => s.id === 'stk_from_' + e.id);
+    if (linked){
+      pickEntryItem(linked.item_id, true);
+      document.getElementById('eStockQty').value = String(num(linked.qty));
+      document.getElementById('eStockUnitCost').value = num(linked.unit_cost) > 0 ? won(linked.unit_cost) : '';
+    }
+  }
   delBtn.hidden = !e;
   updateEntryCalc();
   openSheet('entrySheet');
@@ -1427,8 +1458,9 @@ document.getElementById('eSave').onclick = async () => {
   const item = document.getElementById('eItem').value.trim();
   const amount = num(document.getElementById('eAmount').value);
   if (!client || !item || amount <= 0){ toast('거래처, 항목, 금액을 입력해 주세요.'); return; }
+  const entryId = state.editingEntryId || uid('ent');
   const payload = {
-    id: state.editingEntryId || uid('ent'),
+    id: entryId,
     user_id: state.user.id,
     type: state.entryType,
     date: document.getElementById('eDate').value || todayStr(),
@@ -1445,8 +1477,31 @@ document.getElementById('eSave').onclick = async () => {
   setSync('sync', '저장 중');
   const { error } = await sb.from('ledger_entries').upsert(payload);
   if (error){ setSync('err', '저장 오류'); toast('저장 실패: ' + error.message); return; }
+  let stockSynced = false;
+  if (state.entryType === 'purchase'){
+    const itemId = document.getElementById('eItemId').value;
+    const stQty = num(document.getElementById('eStockQty').value);
+    const stCost = num(document.getElementById('eStockUnitCost').value) || (stQty > 0 ? Math.round(amount / stQty) : 0);
+    if (itemId && stQty > 0){
+      const { error: stErr } = await sb.from('ledger_stock_lots').upsert({
+        id: 'stk_from_' + entryId,
+        user_id: state.user.id,
+        item_id: itemId,
+        kind: 'in',
+        date: payload.date,
+        qty: stQty,
+        unit_cost: stCost,
+        unit_sell: 0,
+        lot_id: '',
+        client,
+        memo: payload.memo ? ('매입 연동 · ' + payload.memo) : '매입 연동'
+      });
+      if (stErr){ toast('매입은 저장됐지만 재고 반영 실패: ' + stErr.message); }
+      else { stockSynced = true; }
+    }
+  }
   closeAllSheets();
-  toast('저장했어요!');
+  toast(stockSynced ? '저장하고 재고에 입고했어요!' : '저장했어요!');
   await loadAll();
 };
 document.getElementById('eDelete').onclick = async () => {
@@ -1456,8 +1511,10 @@ document.getElementById('eDelete').onclick = async () => {
     return;
   }
   setSync('sync', '삭제 중');
-  const { error } = await sb.from('ledger_entries').delete().eq('id', state.editingEntryId);
+  const delId = state.editingEntryId;
+  const { error } = await sb.from('ledger_entries').delete().eq('id', delId);
   if (error){ setSync('err', '삭제 오류'); toast('삭제 실패: ' + error.message); return; }
+  await sb.from('ledger_stock_lots').delete().eq('id', 'stk_from_' + delId);
   closeAllSheets();
   toast('삭제했어요.');
   await loadAll();
@@ -2036,7 +2093,7 @@ function renderItems(){
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <button type="button" data-edit-item="${esc(it.id)}" style="text-align:left;flex:1;min-width:160px">
             <div style="font-size:15px;font-weight:700">${esc(it.name)} ${it.sku ? `<span style="font-size:12px;color:var(--quiet);font-weight:500">${esc(it.sku)}</span>` : ''}</div>
-            <div style="font-size:12.5px;color:var(--quiet)">현재 재고 <b style="color:var(--text)">${won(st.totalQty)}${u}</b> · 원가합계 ${won(st.totalCostVal)}원${num(it.default_sell_price) > 0 ? ` · 기본판매가 ${won(it.default_sell_price)}원` : ''}</div>
+            <div style="font-size:12.5px;color:var(--quiet)">현재 재고 <b style="color:var(--text)">${won(st.totalQty)}${u}</b> · 원가합계 ${won(st.totalCostVal)}원${num(it.default_sell_price) > 0 ? ` · 입고가 ${won(it.default_sell_price)}원` : ''}</div>
           </button>
           <div style="display:flex;gap:6px">
             <button type="button" class="btn" style="height:34px;padding:0 10px;font-size:12.5px" data-stock-in="${esc(it.id)}">입고</button>
@@ -2144,8 +2201,8 @@ document.getElementById('stKindOut').onclick = () => setStockKind('out');
 document.getElementById('stItem').onchange = () => {
   populateLotSelect();
   const it = state.items.find(x => x.id === document.getElementById('stItem').value);
-  if (state.stockKind === 'out' && it && num(it.default_sell_price) > 0 && !num(document.getElementById('stUnitSell').value)){
-    document.getElementById('stUnitSell').value = String(num(it.default_sell_price));
+  if (state.stockKind === 'in' && it && num(it.default_sell_price) > 0 && !num(document.getElementById('stUnitCost').value)){
+    document.getElementById('stUnitCost').value = String(num(it.default_sell_price));
   }
   updateStockProfitHint();
 };
@@ -2216,9 +2273,9 @@ function openStockSheet(id, defaultKind, defaultItemId){
   const kind = r ? r.kind : (defaultKind || 'in');
   document.getElementById('stDate').value = r ? (r.date || todayStr()) : todayStr();
   document.getElementById('stQty').value = r ? String(num(r.qty)) : '';
-  document.getElementById('stUnitCost').value = r ? String(num(r.unit_cost)) : '';
   const curItem = state.items.find(x => x.id === itemSel.value);
-  document.getElementById('stUnitSell').value = r ? String(num(r.unit_sell)) : (curItem && num(curItem.default_sell_price) > 0 ? String(num(curItem.default_sell_price)) : '');
+  document.getElementById('stUnitCost').value = r ? String(num(r.unit_cost)) : (curItem && num(curItem.default_sell_price) > 0 ? String(num(curItem.default_sell_price)) : '');
+  document.getElementById('stUnitSell').value = r ? String(num(r.unit_sell)) : '';
   document.getElementById('stClient').value = r ? (r.client || '') : '';
   document.getElementById('stMemo').value = r ? (r.memo || '') : '';
   setStockKind(kind);
@@ -2279,6 +2336,154 @@ document.getElementById('stDelete').onclick = async () => {
   await loadAll();
   toast('내역을 삭제했어요.');
 };
+
+/* Purchase Entry - Searchable Item Picker */
+let eItemActive = -1;
+function matchItemsForPicker(q){
+  const term = (q || '').trim().toLowerCase();
+  const list = state.items || [];
+  if (!term) return list;
+  return list.filter(it => [it.name, it.sku, it.memo].filter(Boolean).join(' ').toLowerCase().includes(term));
+}
+function setActiveEntryItem(idx){
+  const listEl = document.getElementById('eItemList');
+  if (!listEl) return;
+  const rows = Array.from(listEl.querySelectorAll('.cpick-item'));
+  if (!rows.length){ eItemActive = -1; return; }
+  const next = ((idx % rows.length) + rows.length) % rows.length;
+  eItemActive = next;
+  rows.forEach((el, i) => el.classList.toggle('active', i === next));
+  rows[next].scrollIntoView({ block: 'nearest' });
+}
+function drawEntryItemDropdown(){
+  const input = document.getElementById('eItemSearch');
+  const clearBtn = document.getElementById('eItemClear');
+  const listEl = document.getElementById('eItemList');
+  if (!input || !listEl) return;
+  clearBtn.hidden = !input.value;
+  if (!state.items.length){
+    eItemActive = -1;
+    listEl.innerHTML = '<div class="cpick-empty">등록된 품목이 없어요. 상단 품목 탭에서 먼저 추가해 보세요.</div>';
+    listEl.hidden = false;
+    return;
+  }
+  const matches = matchItemsForPicker(input.value);
+  if (!matches.length){
+    eItemActive = -1;
+    listEl.innerHTML = '<div class="cpick-empty">일치하는 품목이 없어요.</div>';
+    listEl.hidden = false;
+    return;
+  }
+  listEl.innerHTML = matches.map((it, idx) => {
+    const st = computeStockByItem(it.id);
+    const sub = [
+      it.sku || '',
+      `현재 재고 ${won(st.totalQty)}${it.unit || '개'}`,
+      num(it.default_sell_price) > 0 ? `입고가 ${won(it.default_sell_price)}원` : ''
+    ].filter(Boolean).join(' · ');
+    return `<button type="button" class="cpick-item${idx === 0 ? ' active' : ''}" data-itid="${esc(it.id)}" data-idx="${idx}">
+      <span class="cpick-name">${esc(it.name)}</span>
+      <span class="cpick-sub">${esc(sub)}</span>
+    </button>`;
+  }).join('');
+  eItemActive = 0;
+  listEl.querySelectorAll('.cpick-item').forEach(btn => {
+    btn.addEventListener('mouseenter', () => setActiveEntryItem(Number(btn.dataset.idx)));
+    btn.addEventListener('mousedown', ev => {
+      ev.preventDefault();
+      pickEntryItem(btn.dataset.itid, false);
+    });
+  });
+  listEl.hidden = false;
+}
+function pickEntryItem(itemId, keepValues){
+  const it = state.items.find(x => x.id === itemId);
+  if (!it) return;
+  const st = computeStockByItem(it.id);
+  document.getElementById('eItemId').value = it.id;
+  document.getElementById('eItemSearch').value = it.name || '';
+  document.getElementById('eItemClear').hidden = false;
+  document.getElementById('eItemList').hidden = true;
+  if (!keepValues){
+    document.getElementById('eItem').value = it.name || '';
+    if (num(it.default_sell_price) > 0){
+      document.getElementById('eStockUnitCost').value = won(it.default_sell_price);
+    }
+    if (!num(document.getElementById('eStockQty').value)){
+      document.getElementById('eStockQty').value = '1';
+    }
+    syncPurchaseAmountFromStock();
+  }
+  const info = document.getElementById('eStockInfo');
+  info.textContent = `현재 재고: ${won(st.totalQty)}${it.unit || '개'}${num(it.default_sell_price) > 0 ? ' · 기본 입고가 ' + won(it.default_sell_price) + '원' : ''}`;
+  info.hidden = false;
+  document.getElementById('eStockFields').hidden = false;
+}
+function resetEntryItemPicker(){
+  const input = document.getElementById('eItemSearch');
+  if (!input) return;
+  input.value = '';
+  document.getElementById('eItemId').value = '';
+  document.getElementById('eItemClear').hidden = true;
+  document.getElementById('eItemList').hidden = true;
+  document.getElementById('eStockInfo').hidden = true;
+  document.getElementById('eStockFields').hidden = true;
+  document.getElementById('eStockQty').value = '';
+  document.getElementById('eStockUnitCost').value = '';
+  eItemActive = -1;
+}
+function syncPurchaseAmountFromStock(){
+  const q = num(document.getElementById('eStockQty').value);
+  const c = num(document.getElementById('eStockUnitCost').value);
+  if (q > 0 && c > 0){
+    document.getElementById('eAmount').value = Math.round(q * c).toLocaleString('ko-KR');
+    updateEntryCalc();
+  }
+}
+(function bindEntryItemPicker(){
+  const input = document.getElementById('eItemSearch');
+  const clearBtn = document.getElementById('eItemClear');
+  const listEl = document.getElementById('eItemList');
+  if (!input) return;
+  input.addEventListener('focus', drawEntryItemDropdown);
+  input.addEventListener('input', drawEntryItemDropdown);
+  input.addEventListener('blur', () => setTimeout(() => { listEl.hidden = true; }, 120));
+  input.addEventListener('keydown', ev => {
+    if (ev.isComposing) return;
+    if (ev.key === 'ArrowDown'){
+      if (listEl.hidden) drawEntryItemDropdown();
+      else setActiveEntryItem(eItemActive + 1);
+      ev.preventDefault();
+      return;
+    }
+    if (ev.key === 'ArrowUp'){
+      if (listEl.hidden) drawEntryItemDropdown();
+      else setActiveEntryItem(eItemActive - 1);
+      ev.preventDefault();
+      return;
+    }
+    if (ev.key === 'Escape'){
+      listEl.hidden = true;
+      ev.preventDefault();
+      return;
+    }
+    if (ev.key === 'Enter' && !listEl.hidden){
+      const rows = listEl.querySelectorAll('.cpick-item');
+      const target = (eItemActive >= 0 && rows[eItemActive]) ? rows[eItemActive] : rows[0];
+      if (target){
+        ev.preventDefault();
+        pickEntryItem(target.dataset.itid, false);
+      }
+    }
+  });
+  clearBtn.addEventListener('click', () => { resetEntryItemPicker(); input.focus(); });
+  document.getElementById('eStockQty').addEventListener('input', syncPurchaseAmountFromStock);
+  document.getElementById('eStockUnitCost').addEventListener('input', ev => {
+    const digits = ev.target.value.replace(/[^\d]/g,'');
+    ev.target.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+    syncPurchaseAmountFromStock();
+  });
+})();
 </script>
 </body>
 </html>
