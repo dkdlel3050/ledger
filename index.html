@@ -1368,6 +1368,27 @@ document.getElementById('btnPrintMonthly').onclick = () => {
     </table>`;
   window.print();
 };
+
+/* Enter to save in sheets */
+[
+  ['entrySheet', 'eSave'],
+  ['clientSheet', 'cSave'],
+  ['invSheet', 'iSave']
+].forEach(([sheetId, saveId]) => {
+  const sheet = document.getElementById(sheetId);
+  if (!sheet) return;
+  sheet.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' || ev.isComposing || ev.defaultPrevented) return;
+    if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const tag = (ev.target.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
+    if (ev.target.type === 'checkbox') return;
+    const saveBtn = document.getElementById(saveId);
+    if (!saveBtn || saveBtn.disabled) return;
+    ev.preventDefault();
+    saveBtn.click();
+  });
+});
 </script>
 </body>
 </html>
