@@ -58,8 +58,8 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .dot.sync{background:var(--amber)}
 .dot.err{background:var(--red)}
 
-.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-.tab{flex:1;height:40px;border-radius:999px;font-size:14px;font-weight:700;color:var(--quiet)}
+.tabs{display:flex;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tab{flex:1;height:40px;border-radius:999px;font-size:13px;font-weight:700;color:var(--quiet);white-space:nowrap;padding:0 4px}
 .tab.on{background:var(--key);color:var(--on-key)}
 
 .monthnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
@@ -195,7 +195,8 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="sync-pill"><span id="syncDot" class="dot"></span><span id="syncText">동기화됨</span></div>
     </div>
     <nav class="tabs" role="tablist">
-      <button type="button" class="tab on" data-tab="ledger">장부</button>
+      <button type="button" class="tab on" data-tab="sale">매출</button>
+      <button type="button" class="tab" data-tab="purchase">매입</button>
       <button type="button" class="tab" data-tab="monthly">월별</button>
       <button type="button" class="tab" data-tab="clients">거래처</button>
       <button type="button" class="tab" data-tab="invoice">청구서</button>
@@ -203,30 +204,53 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     </nav>
   </header>
 
-  <section id="tab-ledger">
+  <section id="tab-sale">
     <div class="monthnav">
-      <button type="button" class="iconbtn" id="prevMonth" aria-label="이전 달">‹</button>
-      <div class="monthlabel" id="monthLabel"></div>
-      <button type="button" class="iconbtn" id="nextMonth" aria-label="다음 달">›</button>
+      <button type="button" class="iconbtn" id="prevMonthS" aria-label="이전 달">‹</button>
+      <div class="monthlabel" id="monthLabelS"></div>
+      <button type="button" class="iconbtn" id="nextMonthS" aria-label="다음 달">›</button>
     </div>
     <div class="hero">
-      <div class="hero-k">이 달 순이익 (매출 - 매입, 공급가액 기준)</div>
-      <div class="hero-n"><b id="heroNet">0</b><span>원</span></div>
+      <div class="hero-k">이 달 매출 합계 (공급가액 기준)</div>
+      <div class="hero-n"><b id="heroSaleMain">0</b><span>원</span></div>
       <div class="hero-row">
-        <div class="hero-cell"><div class="hero-ck">매출 합계</div><div class="hero-cv" id="heroSale">0원</div></div>
-        <div class="hero-cell"><div class="hero-ck">매입 합계</div><div class="hero-cv" id="heroBuy">0원</div></div>
-        <div class="hero-cell"><div class="hero-ck">미수 매출</div><div class="hero-cv" id="heroUnpaid">0원</div></div>
-        <div class="hero-cell"><div class="hero-ck">계산서 미발행</div><div class="hero-cv" id="heroUntaxed">0건</div></div>
+        <div class="hero-cell"><div class="hero-ck">부가세 포함</div><div class="hero-cv" id="heroSaleTotal">0원</div></div>
+        <div class="hero-cell"><div class="hero-ck">미수 매출</div><div class="hero-cv" id="heroSaleUnpaid">0원</div></div>
+        <div class="hero-cell"><div class="hero-ck">계산서 미발행</div><div class="hero-cv" id="heroSaleUntaxed">0건</div></div>
+        <div class="hero-cell"><div class="hero-ck">이 달 순이익</div><div class="hero-cv" id="heroSaleNet">0원</div></div>
       </div>
     </div>
-    <div class="chips">
-      <button type="button" class="chip on" data-filter="all">전체</button>
-      <button type="button" class="chip" data-filter="sale">매출</button>
-      <button type="button" class="chip" data-filter="purchase">매입</button>
-      <button type="button" class="chip" data-filter="unpaid">미수</button>
-      <button type="button" class="chip" data-filter="untaxed">계산서 미발행</button>
+    <div class="chips" id="saleChips">
+      <button type="button" class="chip on" data-sfilter="all">전체</button>
+      <button type="button" class="chip" data-sfilter="unpaid">미수</button>
+      <button type="button" class="chip" data-sfilter="untaxed">계산서 미발행</button>
+      <button type="button" class="chip" data-sfilter="paid">입금 완료</button>
     </div>
-    <div id="entryList" class="list"></div>
+    <div id="saleList" class="list"></div>
+  </section>
+
+  <section id="tab-purchase" hidden>
+    <div class="monthnav">
+      <button type="button" class="iconbtn" id="prevMonthP" aria-label="이전 달">‹</button>
+      <div class="monthlabel" id="monthLabelP"></div>
+      <button type="button" class="iconbtn" id="nextMonthP" aria-label="다음 달">›</button>
+    </div>
+    <div class="hero">
+      <div class="hero-k">이 달 매입 합계 (공급가액 기준)</div>
+      <div class="hero-n"><b id="heroBuyMain">0</b><span>원</span></div>
+      <div class="hero-row">
+        <div class="hero-cell"><div class="hero-ck">부가세 포함</div><div class="hero-cv" id="heroBuyTotal">0원</div></div>
+        <div class="hero-cell"><div class="hero-ck">미지급 매입</div><div class="hero-cv" id="heroBuyUnpaid">0원</div></div>
+        <div class="hero-cell"><div class="hero-ck">이 달 건수</div><div class="hero-cv" id="heroBuyCount">0건</div></div>
+        <div class="hero-cell"><div class="hero-ck">이 달 순이익</div><div class="hero-cv" id="heroBuyNet">0원</div></div>
+      </div>
+    </div>
+    <div class="chips" id="buyChips">
+      <button type="button" class="chip on" data-bfilter="all">전체</button>
+      <button type="button" class="chip" data-bfilter="unpaid">미지급</button>
+      <button type="button" class="chip" data-bfilter="paid">지급 완료</button>
+    </div>
+    <div id="buyList" class="list"></div>
   </section>
 
   <section id="tab-monthly" hidden>
@@ -304,7 +328,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   </section>
 </div>
 
-<button type="button" id="fabAdd" class="fab" hidden>+ 매출·매입 기록</button>
+<button type="button" id="fabAdd" class="fab" hidden>+ 매출 기록</button>
 
 <div id="scrim" class="scrim"></div>
 
@@ -512,9 +536,10 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let state = {
   user: null,
-  tab: 'ledger',
+  tab: 'sale',
   month: currentYM(),
-  filter: 'all',
+  saleFilter: 'all',
+  buyFilter: 'all',
   entries: [],
   clients: [],
   invoices: [],
@@ -675,7 +700,7 @@ document.querySelectorAll('.tab').forEach(btn => {
   btn.onclick = () => {
     state.tab = btn.dataset.tab;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b === btn));
-    ['ledger','monthly','clients','invoice','settings'].forEach(t => {
+    ['sale','purchase','monthly','clients','invoice','settings'].forEach(t => {
       document.getElementById('tab-' + t).hidden = state.tab !== t;
     });
     updateFab();
@@ -683,17 +708,28 @@ document.querySelectorAll('.tab').forEach(btn => {
   };
 });
 function updateFab(){
-  fabAdd.hidden = !state.user || state.tab !== 'ledger';
+  const show = !!state.user && (state.tab === 'sale' || state.tab === 'purchase');
+  fabAdd.hidden = !show;
+  if (show){
+    fabAdd.textContent = state.tab === 'purchase' ? '+ 매입 기록' : '+ 매출 기록';
+  }
 }
-document.querySelectorAll('.chip').forEach(ch => {
+document.querySelectorAll('#saleChips .chip').forEach(ch => {
   ch.onclick = () => {
-    state.filter = ch.dataset.filter;
-    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === ch));
+    state.saleFilter = ch.dataset.sfilter;
+    document.querySelectorAll('#saleChips .chip').forEach(c => c.classList.toggle('on', c === ch));
     renderLedger();
   };
 });
-document.getElementById('prevMonth').onclick = document.getElementById('prevMonthM').onclick = () => { state.month = shiftYM(state.month, -1); render(); };
-document.getElementById('nextMonth').onclick = document.getElementById('nextMonthM').onclick = () => { state.month = shiftYM(state.month, 1); render(); };
+document.querySelectorAll('#buyChips .chip').forEach(ch => {
+  ch.onclick = () => {
+    state.buyFilter = ch.dataset.bfilter;
+    document.querySelectorAll('#buyChips .chip').forEach(c => c.classList.toggle('on', c === ch));
+    renderLedger();
+  };
+});
+document.getElementById('prevMonthS').onclick = document.getElementById('prevMonthP').onclick = document.getElementById('prevMonthM').onclick = () => { state.month = shiftYM(state.month, -1); render(); };
+document.getElementById('nextMonthS').onclick = document.getElementById('nextMonthP').onclick = document.getElementById('nextMonthM').onclick = () => { state.month = shiftYM(state.month, 1); render(); };
 
 /* Sheets */
 const scrim = document.getElementById('scrim');
@@ -714,7 +750,8 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeAllSheet
 
 /* Render */
 function render(){
-  document.getElementById('monthLabel').textContent = ymLabel(state.month);
+  document.getElementById('monthLabelS').textContent = ymLabel(state.month);
+  document.getElementById('monthLabelP').textContent = ymLabel(state.month);
   document.getElementById('monthLabelM').textContent = ymLabel(state.month);
   renderLedger();
   renderMonthly();
@@ -852,45 +889,24 @@ function monthEntries(){
   return state.entries.filter(e => (e.date || '').startsWith(state.month));
 }
 
-function renderLedger(){
-  const me = monthEntries();
-  let sale = 0, buy = 0, unpaid = 0, untaxed = 0;
-  for (const e of me){
-    const c = calcVat(e.amount, e.vat_mode);
-    if (e.type === 'sale'){
-      sale += c.supply;
-      if (!e.paid) unpaid += c.total;
-      if (!e.tax_issued) untaxed += 1;
-    } else {
-      buy += c.supply;
-    }
-  }
-  document.getElementById('heroNet').textContent = won(sale - buy);
-  document.getElementById('heroSale').textContent = won(sale) + '원';
-  document.getElementById('heroBuy').textContent = won(buy) + '원';
-  document.getElementById('heroUnpaid').textContent = won(unpaid) + '원';
-  document.getElementById('heroUntaxed').textContent = untaxed + '건';
-
-  const list = me.filter(e => {
-    if (state.filter === 'sale') return e.type === 'sale';
-    if (state.filter === 'purchase') return e.type === 'purchase';
-    if (state.filter === 'unpaid') return e.type === 'sale' && !e.paid;
-    if (state.filter === 'untaxed') return e.type === 'sale' && !e.tax_issued;
-    return true;
-  });
-
-  const wrap = document.getElementById('entryList');
+function renderEntryRows(wrapId, list, emptyMsg){
+  const wrap = document.getElementById(wrapId);
   if (!list.length){
-    wrap.innerHTML = '<div class="empty">아직 기록이 없어요.<br>아래 버튼이나 지비서에게 말해서 매출·매입을 추가해 보세요.</div>';
+    wrap.innerHTML = `<div class="empty">${emptyMsg}</div>`;
     return;
   }
   wrap.innerHTML = list.map(e => {
     const c = calcVat(e.amount, e.vat_mode);
     const vatLabel = e.vat_mode === 'excl' ? '부가세 별도' : e.vat_mode === 'incl' ? '부가세 포함' : '부가세 없음';
     const badges = [];
-    if (e.type === 'sale' && !e.paid) badges.push('<span class="tag amber">미수</span>');
-    if (e.type === 'sale' && e.tax_issued) badges.push('<span class="tag green">계산서 완료</span>');
-    else if (e.type === 'sale') badges.push('<span class="tag blue">미발행</span>');
+    if (e.type === 'sale'){
+      if (!e.paid) badges.push('<span class="tag amber">미수</span>');
+      if (e.tax_issued) badges.push('<span class="tag green">계산서 완료</span>');
+      else badges.push('<span class="tag blue">미발행</span>');
+    } else {
+      if (!e.paid) badges.push('<span class="tag amber">미지급</span>');
+      else badges.push('<span class="tag green">지급 완료</span>');
+    }
     return `
       <button type="button" class="entry" data-eid="${esc(e.id)}">
         <div class="entry-main">
@@ -909,6 +925,55 @@ function renderLedger(){
   wrap.querySelectorAll('[data-eid]').forEach(btn => {
     btn.onclick = () => openEntrySheet(btn.dataset.eid);
   });
+}
+
+function renderLedger(){
+  const me = monthEntries();
+  let saleSupply = 0, saleTotal = 0, saleUnpaid = 0, saleUntaxed = 0;
+  let buySupply = 0, buyTotal = 0, buyUnpaid = 0, buyCount = 0;
+  for (const e of me){
+    const c = calcVat(e.amount, e.vat_mode);
+    if (e.type === 'sale'){
+      saleSupply += c.supply;
+      saleTotal += c.total;
+      if (!e.paid) saleUnpaid += c.total;
+      if (!e.tax_issued) saleUntaxed += 1;
+    } else {
+      buySupply += c.supply;
+      buyTotal += c.total;
+      buyCount += 1;
+      if (!e.paid) buyUnpaid += c.total;
+    }
+  }
+  const net = saleSupply - buySupply;
+  document.getElementById('heroSaleMain').textContent = won(saleSupply);
+  document.getElementById('heroSaleTotal').textContent = won(saleTotal) + '원';
+  document.getElementById('heroSaleUnpaid').textContent = won(saleUnpaid) + '원';
+  document.getElementById('heroSaleUntaxed').textContent = saleUntaxed + '건';
+  document.getElementById('heroSaleNet').textContent = won(net) + '원';
+
+  document.getElementById('heroBuyMain').textContent = won(buySupply);
+  document.getElementById('heroBuyTotal').textContent = won(buyTotal) + '원';
+  document.getElementById('heroBuyUnpaid').textContent = won(buyUnpaid) + '원';
+  document.getElementById('heroBuyCount').textContent = buyCount + '건';
+  document.getElementById('heroBuyNet').textContent = won(net) + '원';
+
+  const saleItems = me.filter(e => {
+    if (e.type !== 'sale') return false;
+    if (state.saleFilter === 'unpaid') return !e.paid;
+    if (state.saleFilter === 'untaxed') return !e.tax_issued;
+    if (state.saleFilter === 'paid') return !!e.paid;
+    return true;
+  });
+  const buyItems = me.filter(e => {
+    if (e.type !== 'purchase') return false;
+    if (state.buyFilter === 'unpaid') return !e.paid;
+    if (state.buyFilter === 'paid') return !!e.paid;
+    return true;
+  });
+
+  renderEntryRows('saleList', saleItems, '아직 이 달 매출 기록이 없어요.<br>아래 버튼이나 지비서에게 말해서 매출을 추가해 보세요.');
+  renderEntryRows('buyList', buyItems, '아직 이 달 매입 기록이 없어요.<br>아래 버튼이나 지비서에게 말해서 매입을 추가해 보세요.');
 }
 
 function renderMonthly(){
@@ -1078,9 +1143,9 @@ function openEntrySheet(id){
   const delBtn = document.getElementById('eDelete');
   delBtn.textContent = '삭제';
   const e = id ? state.entries.find(x => x.id === id) : null;
-  document.getElementById('entrySheetTitle').textContent = e ? '기록 수정' : '기록 추가';
+  document.getElementById('entrySheetTitle').textContent = e ? '기록 수정' : (state.tab === 'purchase' ? '매입 기록 추가' : '매출 기록 추가');
   resetClientPicker('e');
-  setEntryType(e ? e.type : 'sale');
+  setEntryType(e ? e.type : (state.tab === 'purchase' ? 'purchase' : 'sale'));
   document.getElementById('eDate').value = e ? e.date : todayStr();
   document.getElementById('eClient').value = e ? e.client : '';
   document.getElementById('eBizNo').value = e ? (e.client_bizno || '') : '';
