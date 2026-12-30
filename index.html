@@ -124,6 +124,16 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .sheet-title{font-size:17px;font-weight:800}
 
 .lbl{display:block;font-size:12.5px;color:var(--quiet);font-weight:600;margin:12px 0 5px 2px}
+.cpick{position:relative}
+.cpick-input{padding-right:38px}
+.cpick-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--quiet);font-size:18px}
+.cpick-clear:hover{background:var(--fill)}
+.cpick-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgb(0 0 0 / .16);max-height:220px;overflow-y:auto;padding:4px}
+.cpick-item{width:100%;text-align:left;padding:9px 11px;border-radius:10px;display:flex;flex-direction:column;gap:2px}
+.cpick-item:hover,.cpick-item:focus{background:var(--fill);outline:none}
+.cpick-name{font-size:14.5px;font-weight:700;color:var(--text)}
+.cpick-sub{font-size:12px;color:var(--quiet)}
+.cpick-empty{padding:12px;text-align:center;font-size:13px;color:var(--quiet)}
 .field{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:15px}
 textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -307,8 +317,12 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <button type="button" id="eTypeSale" class="on">매출</button>
     <button type="button" id="eTypeBuy">매입</button>
   </div>
-  <label class="lbl" for="eClientPick">저장된 거래처에서 불러오기 (선택)</label>
-  <select id="eClientPick" class="field"><option value="">직접 입력</option></select>
+  <label class="lbl" for="eClientSearch">저장된 거래처에서 불러오기 (검색)</label>
+  <div class="cpick" id="eClientPickWrap">
+    <input id="eClientSearch" class="field cpick-input" type="text" autocomplete="off" placeholder="거래처명·담당자·사업자번호 검색">
+    <button type="button" id="eClientClear" class="cpick-clear" aria-label="검색어 지우기" hidden>×</button>
+    <div id="eClientList" class="cpick-list" hidden></div>
+  </div>
   <div class="row2">
     <div>
       <label class="lbl" for="eDate">날짜</label>
@@ -367,8 +381,12 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="sheet-title" id="invSheetTitle">청구서 작성</div>
     <button type="button" class="iconbtn" data-close>×</button>
   </div>
-  <label class="lbl" for="iClientPick">저장된 거래처에서 불러오기 (선택)</label>
-  <select id="iClientPick" class="field"><option value="">직접 입력</option></select>
+  <label class="lbl" for="iClientSearch">저장된 거래처에서 불러오기 (검색)</label>
+  <div class="cpick" id="iClientPickWrap">
+    <input id="iClientSearch" class="field cpick-input" type="text" autocomplete="off" placeholder="거래처명·담당자·사업자번호 검색">
+    <button type="button" id="iClientClear" class="cpick-clear" aria-label="검색어 지우기" hidden>×</button>
+    <div id="iClientList" class="cpick-list" hidden></div>
+  </div>
   <div class="row2">
     <div>
       <label class="lbl" for="iNo">청구서 번호</label>
@@ -669,6 +687,7 @@ function openSheet(id){
 function closeAllSheets(){
   scrim.classList.remove('open');
   document.querySelectorAll('.sheet').forEach(s => { s.classList.remove('open'); s.setAttribute('aria-hidden','true'); });
+  document.querySelectorAll('.cpick-list').forEach(l => l.hidden = true);
 }
 scrim.onclick = closeAllSheets;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeAllSheets);
@@ -684,10 +703,78 @@ function render(){
   renderInvoices();
 }
 
+function matchClients(q){
+  const term = (q || '').trim().toLowerCase();
+  const list = state.clients || [];
+  if (!term) return list;
+  return list.filter(c => {
+    const hay = [c.name, c.owner_name, c.biz_no, c.email, c.phone].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(term);
+  });
+}
+
 function renderClientPickers(){
-  const opts = '<option value="">직접 입력</option>' + state.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  document.getElementById('eClientPick').innerHTML = opts;
-  document.getElementById('iClientPick').innerHTML = opts;
+  ['e','i'].forEach(p => {
+    const listEl = document.getElementById(p + 'ClientList');
+    if (listEl && !listEl.hidden) drawClientDropdown(p);
+  });
+}
+
+function drawClientDropdown(prefix){
+  const input = document.getElementById(prefix + 'ClientSearch');
+  const clearBtn = document.getElementById(prefix + 'ClientClear');
+  const listEl = document.getElementById(prefix + 'ClientList');
+  if (!input || !listEl) return;
+  clearBtn.hidden = !input.value;
+  if (!state.clients.length){
+    listEl.innerHTML = '<div class="cpick-empty">저장된 거래처가 없어요. 거래처 탭에서 먼저 추가해 보세요.</div>';
+    listEl.hidden = false;
+    return;
+  }
+  const matches = matchClients(input.value);
+  if (!matches.length){
+    listEl.innerHTML = '<div class="cpick-empty">일치하는 거래처가 없어요. 아래 칸에 직접 입력해 주세요.</div>';
+    listEl.hidden = false;
+    return;
+  }
+  listEl.innerHTML = matches.map(c => {
+    const sub = [c.owner_name, c.biz_no].filter(Boolean).join(' · ');
+    return `<button type="button" class="cpick-item" data-cid="${esc(c.id)}">
+      <span class="cpick-name">${esc(c.name)}</span>
+      ${sub ? `<span class="cpick-sub">${esc(sub)}</span>` : ''}
+    </button>`;
+  }).join('');
+  listEl.querySelectorAll('.cpick-item').forEach(btn => {
+    btn.addEventListener('mousedown', ev => {
+      ev.preventDefault();
+      pickClient(prefix, btn.dataset.cid);
+    });
+  });
+  listEl.hidden = false;
+}
+
+function pickClient(prefix, cid){
+  const c = state.clients.find(x => x.id === cid);
+  if (!c) return;
+  const input = document.getElementById(prefix + 'ClientSearch');
+  const clearBtn = document.getElementById(prefix + 'ClientClear');
+  const listEl = document.getElementById(prefix + 'ClientList');
+  input.value = c.name || '';
+  clearBtn.hidden = !input.value;
+  listEl.hidden = true;
+  document.getElementById(prefix + 'Client').value = c.name || '';
+  document.getElementById(prefix + 'BizNo').value = c.biz_no || '';
+  document.getElementById(prefix + 'Email').value = c.email || '';
+}
+
+function resetClientPicker(prefix){
+  const input = document.getElementById(prefix + 'ClientSearch');
+  const clearBtn = document.getElementById(prefix + 'ClientClear');
+  const listEl = document.getElementById(prefix + 'ClientList');
+  if (!input || !listEl) return;
+  input.value = '';
+  clearBtn.hidden = true;
+  listEl.hidden = true;
 }
 
 function renderClients(){
@@ -852,19 +939,32 @@ function renderInvoices(){
 }
 
 /* Client Picker & Sheet */
-document.getElementById('eClientPick').addEventListener('change', ev => {
-  const c = state.clients.find(x => x.id === ev.target.value);
-  if (!c) return;
-  document.getElementById('eClient').value = c.name || '';
-  document.getElementById('eBizNo').value = c.biz_no || '';
-  document.getElementById('eEmail').value = c.email || '';
-});
-document.getElementById('iClientPick').addEventListener('change', ev => {
-  const c = state.clients.find(x => x.id === ev.target.value);
-  if (!c) return;
-  document.getElementById('iClient').value = c.name || '';
-  document.getElementById('iBizNo').value = c.biz_no || '';
-  document.getElementById('iEmail').value = c.email || '';
+['e','i'].forEach(prefix => {
+  const input = document.getElementById(prefix + 'ClientSearch');
+  const clearBtn = document.getElementById(prefix + 'ClientClear');
+  const listEl = document.getElementById(prefix + 'ClientList');
+  const wrapEl = document.getElementById(prefix + 'ClientPickWrap');
+  input.addEventListener('focus', () => drawClientDropdown(prefix));
+  input.addEventListener('input', () => drawClientDropdown(prefix));
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') listEl.hidden = true;
+    if (ev.key === 'Enter'){
+      const first = listEl.querySelector('.cpick-item');
+      if (!listEl.hidden && first){
+        ev.preventDefault();
+        pickClient(prefix, first.dataset.cid);
+      }
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    clearBtn.hidden = true;
+    input.focus();
+    drawClientDropdown(prefix);
+  });
+  document.addEventListener('click', ev => {
+    if (!wrapEl.contains(ev.target)) listEl.hidden = true;
+  });
 });
 document.getElementById('btnNewClient').onclick = () => openClientSheet(null);
 function openClientSheet(id){
@@ -944,6 +1044,7 @@ function openEntrySheet(id){
   delBtn.textContent = '삭제';
   const e = id ? state.entries.find(x => x.id === id) : null;
   document.getElementById('entrySheetTitle').textContent = e ? '기록 수정' : '기록 추가';
+  resetClientPicker('e');
   setEntryType(e ? e.type : 'sale');
   document.getElementById('eDate').value = e ? e.date : todayStr();
   document.getElementById('eClient').value = e ? e.client : '';
@@ -1013,6 +1114,7 @@ function openInvSheet(id){
   document.getElementById('iDelete').textContent = '삭제';
   const inv = id ? state.invoices.find(x => x.id === id) : null;
   document.getElementById('invSheetTitle').textContent = inv ? '청구서 수정' : '청구서 작성';
+  resetClientPicker('i');
   document.getElementById('iNo').value = inv ? inv.inv_no : nextInvNo();
   document.getElementById('iDate').value = inv ? inv.date : todayStr();
   document.getElementById('iClient').value = inv ? inv.client : '';
