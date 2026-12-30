@@ -437,16 +437,24 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="sheet-title" id="clientSheetTitle">거래처 추가</div>
     <button type="button" class="iconbtn" data-close>×</button>
   </div>
-  <label class="lbl" for="cName">거래처명 (상호)</label>
-  <input id="cName" class="field" placeholder="예: OO상사">
   <div class="row2">
+    <div>
+      <label class="lbl" for="cName">거래처명 (상호)</label>
+      <input id="cName" class="field" placeholder="예: OO상사">
+    </div>
     <div>
       <label class="lbl" for="cBizNo">사업자등록번호</label>
       <input id="cBizNo" class="field" placeholder="000-00-00000">
     </div>
+  </div>
+  <div class="row2">
     <div>
-      <label class="lbl" for="cOwner">대표자 / 담당자</label>
-      <input id="cOwner" class="field" placeholder="예: 김담당">
+      <label class="lbl" for="cOwner">대표자</label>
+      <input id="cOwner" class="field" placeholder="예: 홍길동">
+    </div>
+    <div>
+      <label class="lbl" for="cContact">담당자</label>
+      <input id="cContact" class="field" placeholder="예: 김담당 부장님">
     </div>
   </div>
   <div class="row2">
@@ -459,6 +467,18 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <input id="cPhone" class="field" placeholder="010-0000-0000">
     </div>
   </div>
+  <div class="row2">
+    <div>
+      <label class="lbl" for="cFax">팩스</label>
+      <input id="cFax" class="field" placeholder="02-000-0000">
+    </div>
+    <div>
+      <label class="lbl" for="cBizType">업태</label>
+      <input id="cBizType" class="field" placeholder="예: 도소매, 제조업">
+    </div>
+  </div>
+  <label class="lbl" for="cBizItem">종목</label>
+  <input id="cBizItem" class="field" placeholder="예: 사무용품, 소프트웨어 개발">
   <label class="lbl" for="cAddr">주소 (선택)</label>
   <input id="cAddr" class="field" placeholder="거래처 주소">
   <label class="lbl" for="cMemo">메모 (선택)</label>
@@ -708,7 +728,7 @@ function matchClients(q){
   const list = state.clients || [];
   if (!term) return list;
   return list.filter(c => {
-    const hay = [c.name, c.owner_name, c.biz_no, c.email, c.phone].filter(Boolean).join(' ').toLowerCase();
+    const hay = [c.name, c.owner_name, c.contact_name, c.biz_no, c.biz_type, c.biz_item, c.email, c.phone, c.fax].filter(Boolean).join(' ').toLowerCase();
     return hay.includes(term);
   });
 }
@@ -738,7 +758,11 @@ function drawClientDropdown(prefix){
     return;
   }
   listEl.innerHTML = matches.map(c => {
-    const sub = [c.owner_name, c.biz_no].filter(Boolean).join(' · ');
+    const sub = [
+      c.owner_name ? '대표 ' + c.owner_name : '',
+      c.contact_name ? '담당 ' + c.contact_name : '',
+      c.biz_no || ''
+    ].filter(Boolean).join(' · ');
     return `<button type="button" class="cpick-item" data-cid="${esc(c.id)}">
       <span class="cpick-name">${esc(c.name)}</span>
       ${sub ? `<span class="cpick-sub">${esc(sub)}</span>` : ''}
@@ -801,8 +825,11 @@ function renderClients(){
     const st = stats[cl.name] || { sale:0, buy:0, unpaid:0, count:0 };
     const subParts = [];
     if (cl.biz_no) subParts.push(cl.biz_no);
-    if (cl.owner_name) subParts.push(cl.owner_name);
+    if (cl.owner_name) subParts.push('대표 ' + cl.owner_name);
+    if (cl.contact_name) subParts.push('담당 ' + cl.contact_name);
+    if (cl.biz_type || cl.biz_item) subParts.push([cl.biz_type, cl.biz_item].filter(Boolean).join(' / '));
     if (cl.email) subParts.push(cl.email);
+    if (cl.fax) subParts.push('FAX ' + cl.fax);
     return `
       <button type="button" class="entry" data-cid="${esc(cl.id)}">
         <div class="entry-main">
@@ -977,8 +1004,12 @@ function openClientSheet(id){
   document.getElementById('cName').value = cl ? (cl.name || '') : '';
   document.getElementById('cBizNo').value = cl ? (cl.biz_no || '') : '';
   document.getElementById('cOwner').value = cl ? (cl.owner_name || '') : '';
+  document.getElementById('cContact').value = cl ? (cl.contact_name || '') : '';
   document.getElementById('cEmail').value = cl ? (cl.email || '') : '';
   document.getElementById('cPhone').value = cl ? (cl.phone || '') : '';
+  document.getElementById('cFax').value = cl ? (cl.fax || '') : '';
+  document.getElementById('cBizType').value = cl ? (cl.biz_type || '') : '';
+  document.getElementById('cBizItem').value = cl ? (cl.biz_item || '') : '';
   document.getElementById('cAddr').value = cl ? (cl.address || '') : '';
   document.getElementById('cMemo').value = cl ? (cl.memo || '') : '';
   delBtn.hidden = !cl;
@@ -993,8 +1024,12 @@ document.getElementById('cSave').onclick = async () => {
     name,
     biz_no: document.getElementById('cBizNo').value.trim(),
     owner_name: document.getElementById('cOwner').value.trim(),
+    contact_name: document.getElementById('cContact').value.trim(),
     email: document.getElementById('cEmail').value.trim(),
     phone: document.getElementById('cPhone').value.trim(),
+    fax: document.getElementById('cFax').value.trim(),
+    biz_type: document.getElementById('cBizType').value.trim(),
+    biz_item: document.getElementById('cBizItem').value.trim(),
     address: document.getElementById('cAddr').value.trim(),
     memo: document.getElementById('cMemo').value.trim(),
   };
