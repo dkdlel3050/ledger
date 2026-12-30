@@ -58,8 +58,9 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .dot.sync{background:var(--amber)}
 .dot.err{background:var(--red)}
 
-.tabs{display:flex;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-.tab{flex:1;height:40px;border-radius:999px;font-size:13px;font-weight:700;color:var(--quiet);white-space:nowrap;padding:0 4px}
+.tabs{display:flex;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-width:46px;height:40px;border-radius:999px;font-size:13px;font-weight:700;color:var(--quiet);white-space:nowrap;padding:0 6px}
 .tab.on{background:var(--key);color:var(--on-key)}
 
 .monthnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
@@ -199,6 +200,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <button type="button" class="tab" data-tab="purchase">매입</button>
       <button type="button" class="tab" data-tab="monthly">월별</button>
       <button type="button" class="tab" data-tab="clients">거래처</button>
+      <button type="button" class="tab" data-tab="quote">견적서</button>
       <button type="button" class="tab" data-tab="invoice">청구서</button>
       <button type="button" class="tab" data-tab="settings">설정</button>
     </nav>
@@ -280,6 +282,13 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div id="clientList" class="list"></div>
   </section>
 
+  <section id="tab-quote" hidden>
+    <div class="actions" style="margin-top:6px;margin-bottom:12px">
+      <button type="button" class="btn-key" id="btnNewQuote">+ 새 견적서 작성</button>
+    </div>
+    <div id="quoteList" class="list"></div>
+  </section>
+
   <section id="tab-invoice" hidden>
     <div class="actions" style="margin-top:6px;margin-bottom:12px">
       <button type="button" class="btn-key" id="btnNewInv">+ 새 청구서 작성</button>
@@ -289,7 +298,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 
   <section id="tab-settings" hidden>
     <div class="card" style="margin-top:6px">
-      <div class="sec-title">내 사업자 정보 (청구서 · PDF에 표시돼요)</div>
+      <div class="sec-title">내 사업자 정보 (견적서 · 청구서 · PDF · 홈택스 발행 준비에 쓰여요)</div>
       <label class="lbl" for="meBiz">상호</label>
       <input id="meBiz" class="field" placeholder="예: 제이스튜디오">
       <div class="row2">
@@ -319,6 +328,13 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="actions">
         <button type="button" class="btn-key" id="btnSaveProfile">저장하기</button>
       </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="sec-title">홈택스 반자동 세금계산서 발행</div>
+      <p style="font-size:13px;color:var(--quiet);line-height:1.55;margin-bottom:10px">
+        위 사업자 정보를 채워 두고 지비서에게 <b>"청암기업서울지사에 얼마짜리 계산서 발행해 줘"</b>라고 말씀하시면, 홈택스에서 내용 입력까지 마쳐 두고 인증서 서명 단계만 넘겨 드려요.
+      </p>
+      <a href="https://www.hometax.go.kr/" target="_blank" rel="noopener" class="btn-sub" style="display:inline-flex;align-items:center;justify-content:center;width:100%;text-decoration:none">국세청 홈택스 열기 ↗</a>
     </div>
     <div class="card" style="margin-top:12px">
       <div class="sec-title">계정</div>
@@ -396,7 +412,79 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   <textarea id="eMemo" class="field" placeholder="참고 메모"></textarea>
   <div class="actions">
     <button type="button" id="eDelete" class="btn-danger" hidden>삭제</button>
+    <button type="button" id="eCopyHometax" class="btn-sub" hidden>홈택스용 복사</button>
     <button type="button" id="eSave" class="btn-key">저장</button>
+  </div>
+</div>
+
+<div id="quoteSheet" class="sheet" aria-hidden="true">
+  <div class="sheet-head">
+    <div class="sheet-title" id="quoteSheetTitle">견적서 작성</div>
+    <button type="button" class="iconbtn" data-close>×</button>
+  </div>
+  <label class="lbl" for="qClientSearch">저장된 거래처에서 불러오기 (검색)</label>
+  <div class="cpick" id="qClientPickWrap">
+    <input id="qClientSearch" class="field cpick-input" type="text" autocomplete="off" placeholder="거래처명·담당자·사업자번호 검색">
+    <button type="button" id="qClientClear" class="cpick-clear" aria-label="검색어 지우기" hidden>×</button>
+    <div id="qClientList" class="cpick-list" hidden></div>
+  </div>
+  <div class="row2">
+    <div>
+      <label class="lbl" for="qNo">견적서 번호</label>
+      <input id="qNo" class="field" placeholder="Q2026-001">
+    </div>
+    <div>
+      <label class="lbl" for="qDate">작성일</label>
+      <input id="qDate" class="field" type="date">
+    </div>
+  </div>
+  <div class="row2">
+    <div>
+      <label class="lbl" for="qValid">유효기간 (선택)</label>
+      <input id="qValid" class="field" placeholder="예: 발행일로부터 14일">
+    </div>
+    <div>
+      <label class="lbl" for="qVat">부가세</label>
+      <select id="qVat" class="field">
+        <option value="excl">별도 (10%)</option>
+        <option value="incl">포함</option>
+        <option value="none">없음</option>
+      </select>
+    </div>
+  </div>
+  <div class="row2">
+    <div>
+      <label class="lbl" for="qClient">수신 (거래처)</label>
+      <input id="qClient" class="field" placeholder="예: OO상사">
+    </div>
+    <div>
+      <label class="lbl" for="qBizNo">사업자번호 (선택)</label>
+      <input id="qBizNo" class="field" placeholder="000-00-00000">
+    </div>
+  </div>
+  <label class="lbl" for="qEmail">이메일 (선택)</label>
+  <input id="qEmail" class="field" type="email" placeholder="tax@company.com">
+  <label class="lbl">품목</label>
+  <div id="quoteItemsWrap"></div>
+  <button type="button" class="btn-sub" id="btnAddQuoteItem" style="width:100%;margin-top:4px">+ 품목 추가</button>
+  <label class="lbl" for="qMemo">비고</label>
+  <textarea id="qMemo" class="field" placeholder="납기, 결제 조건 등"></textarea>
+  <div class="actions">
+    <button type="button" id="qDelete" class="btn-danger" hidden>삭제</button>
+    <button type="button" id="qSave" class="btn-key">저장</button>
+  </div>
+</div>
+
+<div id="quotePreviewSheet" class="sheet" aria-hidden="true">
+  <div class="sheet-head">
+    <div class="sheet-title">견적서 미리보기</div>
+    <button type="button" class="iconbtn" data-close>×</button>
+  </div>
+  <div id="quotePreviewBody"></div>
+  <div class="actions">
+    <button type="button" class="btn-sub" id="btnQuoteEdit">수정</button>
+    <button type="button" class="btn-sub" id="btnQuoteConvert">청구서로 전환</button>
+    <button type="button" class="btn-key" id="btnQuotePrint">PDF / 인쇄</button>
   </div>
 </div>
 
@@ -542,16 +630,21 @@ let state = {
   buyFilter: 'all',
   entries: [],
   clients: [],
+  quotes: [],
   invoices: [],
   profile: { biz_name:'', owner_name:'', biz_no:'', phone:'', email:'', address:'', bank:'' },
   editingEntryId: null,
   entryDeleteArmed: false,
   editingClientId: null,
   clientDeleteArmed: false,
+  editingQuoteId: null,
+  quoteDeleteArmed: false,
+  previewQuoteId: null,
   editingInvId: null,
   invDeleteArmed: false,
   previewInvId: null,
   entryType: 'sale',
+  quoteItems: [],
   invItems: [],
   authMode: 'login',
 };
@@ -671,18 +764,21 @@ async function loadAll(){
   if (!state.user) return;
   setSync('sync', '불러오는 중');
   try{
-    const [eRes, cRes, iRes, pRes] = await Promise.all([
+    const [eRes, cRes, qRes, iRes, pRes] = await Promise.all([
       sb.from('ledger_entries').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
       sb.from('ledger_clients').select('*').order('name', { ascending: true }),
+      sb.from('ledger_quotes').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
       sb.from('ledger_invoices').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
       sb.from('ledger_profile').select('*').eq('user_id', state.user.id).maybeSingle(),
     ]);
     if (eRes.error) throw eRes.error;
     if (cRes.error) throw cRes.error;
+    if (qRes.error) throw qRes.error;
     if (iRes.error) throw iRes.error;
     if (pRes.error) throw pRes.error;
     state.entries = eRes.data || [];
     state.clients = cRes.data || [];
+    state.quotes = qRes.data || [];
     state.invoices = iRes.data || [];
     state.profile = pRes.data || { biz_name:'', owner_name:'', biz_no:'', phone:'', email:'', address:'', bank:'' };
     renderProfileForm();
@@ -700,7 +796,7 @@ document.querySelectorAll('.tab').forEach(btn => {
   btn.onclick = () => {
     state.tab = btn.dataset.tab;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b === btn));
-    ['sale','purchase','monthly','clients','invoice','settings'].forEach(t => {
+    ['sale','purchase','monthly','clients','quote','invoice','settings'].forEach(t => {
       document.getElementById('tab-' + t).hidden = state.tab !== t;
     });
     updateFab();
@@ -757,6 +853,7 @@ function render(){
   renderMonthly();
   renderClients();
   renderClientPickers();
+  renderQuotes();
   renderInvoices();
 }
 
@@ -771,7 +868,7 @@ function matchClients(q){
 }
 
 function renderClientPickers(){
-  ['e','i'].forEach(p => {
+  ['e','q','i'].forEach(p => {
     const listEl = document.getElementById(p + 'ClientList');
     if (listEl && !listEl.hidden) drawClientDropdown(p);
   });
@@ -1031,7 +1128,7 @@ function renderInvoices(){
 }
 
 /* Client Picker & Sheet */
-['e','i'].forEach(prefix => {
+['e','q','i'].forEach(prefix => {
   const input = document.getElementById(prefix + 'ClientSearch');
   const clearBtn = document.getElementById(prefix + 'ClientClear');
   const listEl = document.getElementById(prefix + 'ClientList');
@@ -1126,6 +1223,8 @@ function setEntryType(t){
   state.entryType = t;
   document.getElementById('eTypeSale').classList.toggle('on', t === 'sale');
   document.getElementById('eTypeBuy').classList.toggle('on', t === 'purchase');
+  const hBtn = document.getElementById('eCopyHometax');
+  if (hBtn) hBtn.hidden = t !== 'sale';
 }
 document.getElementById('eAmount').addEventListener('input', ev => {
   const digits = ev.target.value.replace(/[^\d]/g,'');
@@ -1198,6 +1297,208 @@ document.getElementById('eDelete').onclick = async () => {
   if (error){ setSync('err', '삭제 오류'); toast('삭제 실패: ' + error.message); return; }
   closeAllSheets();
   toast('삭제했어요.');
+  await loadAll();
+};
+
+document.getElementById('eCopyHometax').onclick = async () => {
+  const client = document.getElementById('eClient').value.trim();
+  const item = document.getElementById('eItem').value.trim();
+  const amount = num(document.getElementById('eAmount').value);
+  const vatMode = document.getElementById('eVat').value;
+  const c = calcVat(amount, vatMode);
+  const date = document.getElementById('eDate').value || todayStr();
+  const bizNo = document.getElementById('eBizNo').value.trim();
+  const email = document.getElementById('eEmail').value.trim();
+  const kind = document.getElementById('ePaid').checked ? '영수' : '청구';
+  const memo = document.getElementById('eMemo').value.trim();
+  const text = [
+    '[홈택스 세금계산서 발행 요청]',
+    `작성일자: ${date}`,
+    `거래처: ${client || '(미입력)'}`,
+    bizNo ? `사업자번호: ${bizNo}` : '',
+    email ? `이메일: ${email}` : '',
+    `품목: ${item || '(미입력)'}`,
+    `공급가액: ${won(c.supply)}원 / 부가세: ${won(c.vat)}원 / 합계: ${won(c.total)}원`,
+    `구분: ${kind}`,
+    memo ? `비고: ${memo}` : ''
+  ].filter(Boolean).join('\n');
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('홈택스 발행용 내용을 복사했어요! 지비서에 붙여 넣으면 바로 채워 드려요.');
+  }catch(_){
+    toast('복사 권한이 없어요. 저장 후 지비서에게 거래처·금액을 말씀해 주세요.');
+  }
+};
+
+/* Quote Sheet & Preview */
+function renderQuotes(){
+  const wrap = document.getElementById('quoteList');
+  if (!state.quotes.length){
+    wrap.innerHTML = '<div class="empty">작성된 견적서가 없어요.<br>위 버튼으로 새 견적서를 만들어 보세요.</div>';
+    return;
+  }
+  wrap.innerHTML = state.quotes.map(q => {
+    const sub = (q.items || []).reduce((s, it) => s + num(it.qty) * num(it.price), 0);
+    const c = calcVat(sub, q.vat_mode);
+    return `
+      <button type="button" class="entry" data-qid="${esc(q.id)}">
+        <div class="entry-main">
+          <div class="entry-top">
+            <span class="entry-client">${esc(q.client)}</span>
+            ${q.converted_invoice_id ? '<span class="tag green">청구서 전환됨</span>' : '<span class="tag blue">견적</span>'}
+          </div>
+          <div class="entry-sub">${esc(q.quote_no)} · ${esc(q.date)}${q.valid_until ? ' · ' + esc(q.valid_until) : ''}</div>
+        </div>
+        <div class="entry-right">
+          <div class="entry-amt">${won(c.total)}원</div>
+        </div>
+      </button>`;
+  }).join('');
+  wrap.querySelectorAll('[data-qid]').forEach(b => b.onclick = () => openQuotePreview(b.dataset.qid));
+}
+document.getElementById('btnNewQuote').onclick = () => openQuoteSheet(null);
+function nextQuoteNo(){
+  const y = 'Q' + new Date().getFullYear() + '-';
+  const seqs = state.quotes.map(i => i.quote_no || '').filter(s => s.startsWith(y)).map(s => Number(s.slice(y.length))).filter(Number.isFinite);
+  return y + String((seqs.length ? Math.max(...seqs) : 0) + 1).padStart(3,'0');
+}
+function openQuoteSheet(id){
+  state.editingQuoteId = id;
+  state.quoteDeleteArmed = false;
+  document.getElementById('qDelete').textContent = '삭제';
+  const q = id ? state.quotes.find(x => x.id === id) : null;
+  document.getElementById('quoteSheetTitle').textContent = q ? '견적서 수정' : '견적서 작성';
+  resetClientPicker('q');
+  document.getElementById('qNo').value = q ? q.quote_no : nextQuoteNo();
+  document.getElementById('qDate').value = q ? q.date : todayStr();
+  document.getElementById('qValid').value = q ? (q.valid_until || '') : '발행일로부터 14일';
+  document.getElementById('qClient').value = q ? q.client : '';
+  document.getElementById('qBizNo').value = q ? (q.client_bizno || '') : '';
+  document.getElementById('qEmail').value = q ? (q.client_email || '') : '';
+  document.getElementById('qVat').value = q ? (q.vat_mode || 'excl') : 'excl';
+  document.getElementById('qMemo').value = q ? (q.memo || '') : '';
+  state.quoteItems = q && Array.isArray(q.items) && q.items.length ? q.items.map(x => ({...x})) : [{ name:'', qty:1, price:'' }];
+  document.getElementById('qDelete').hidden = !q;
+  renderQuoteItems();
+  openSheet('quoteSheet');
+}
+function renderQuoteItems(){
+  const wrap = document.getElementById('quoteItemsWrap');
+  wrap.innerHTML = state.quoteItems.map((it, idx) => `
+    <div class="inv-item">
+      <input class="field" placeholder="품명" value="${esc(it.name)}" data-idx="${idx}" data-k="name">
+      <input class="field" inputmode="numeric" placeholder="수량" value="${esc(it.qty)}" data-idx="${idx}" data-k="qty">
+      <input class="field" inputmode="numeric" placeholder="단가" value="${esc(it.price)}" data-idx="${idx}" data-k="price">
+      <button type="button" data-qdel="${idx}" style="font-size:18px;color:var(--quiet)">×</button>
+    </div>`).join('');
+  wrap.querySelectorAll('input').forEach(inp => {
+    inp.oninput = () => { state.quoteItems[inp.dataset.idx][inp.dataset.k] = inp.value; };
+  });
+  wrap.querySelectorAll('[data-qdel]').forEach(b => {
+    b.onclick = () => {
+      if (state.quoteItems.length > 1){ state.quoteItems.splice(Number(b.dataset.qdel), 1); renderQuoteItems(); }
+    };
+  });
+}
+document.getElementById('btnAddQuoteItem').onclick = () => {
+  state.quoteItems.push({ name:'', qty:1, price:'' });
+  renderQuoteItems();
+};
+document.getElementById('qSave').onclick = async () => {
+  const client = document.getElementById('qClient').value.trim();
+  const items = state.quoteItems.map(it => ({ name: String(it.name||'').trim(), qty: num(it.qty), price: num(it.price) })).filter(it => it.name && it.price > 0);
+  if (!client || !items.length){ toast('거래처와 품목(단가 포함)을 입력해 주세요.'); return; }
+  const existing = state.editingQuoteId ? state.quotes.find(x => x.id === state.editingQuoteId) : null;
+  const payload = {
+    id: state.editingQuoteId || uid('quo'),
+    user_id: state.user.id,
+    quote_no: document.getElementById('qNo').value.trim() || nextQuoteNo(),
+    date: document.getElementById('qDate').value || todayStr(),
+    valid_until: document.getElementById('qValid').value.trim(),
+    client,
+    client_bizno: document.getElementById('qBizNo').value.trim(),
+    client_email: document.getElementById('qEmail').value.trim(),
+    vat_mode: document.getElementById('qVat').value,
+    items,
+    memo: document.getElementById('qMemo').value.trim(),
+    converted_invoice_id: existing ? existing.converted_invoice_id : null,
+  };
+  setSync('sync', '저장 중');
+  const { error } = await sb.from('ledger_quotes').upsert(payload);
+  if (error){ setSync('err', '저장 오류'); toast('저장 실패: ' + error.message); return; }
+  closeAllSheets();
+  toast('견적서를 저장했어요!');
+  await loadAll();
+};
+document.getElementById('qDelete').onclick = async () => {
+  if (!state.quoteDeleteArmed){
+    state.quoteDeleteArmed = true;
+    document.getElementById('qDelete').textContent = '한 번 더 누르면 삭제';
+    return;
+  }
+  const { error } = await sb.from('ledger_quotes').delete().eq('id', state.editingQuoteId);
+  if (error){ toast('삭제 실패: ' + error.message); return; }
+  closeAllSheets();
+  toast('견적서를 삭제했어요.');
+  await loadAll();
+};
+function buildQuoteHtml(q){
+  const sub = (q.items || []).reduce((s,it) => s + num(it.qty) * num(it.price), 0);
+  const c = calcVat(sub, q.vat_mode);
+  const p = state.profile || {};
+  return `
+    <div class="inv-doc">
+      <h3>견적서 (${esc(q.quote_no)})</h3>
+      <p style="font-size:12.5px;color:#555">작성일: ${esc(q.date)}${q.valid_until ? ' · 유효기간: ' + esc(q.valid_until) : ''}</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;font-size:12.5px">
+        <div><b>수신</b><br>${esc(q.client)}${q.client_bizno ? '<br>사업자번호: '+esc(q.client_bizno) : ''}${q.client_email ? '<br>'+esc(q.client_email) : ''}</div>
+        <div><b>공급자</b><br>${esc(p.biz_name || '')} ${esc(p.owner_name || '')}${p.biz_no ? '<br>사업자번호: '+esc(p.biz_no) : ''}${p.phone ? '<br>'+esc(p.phone) : ''}${p.email ? '<br>'+esc(p.email) : ''}</div>
+      </div>
+      <table>
+        <thead><tr><th>품명</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th></tr></thead>
+        <tbody>
+          ${(q.items||[]).map(it => `<tr><td>${esc(it.name)}</td><td class="r">${won(it.qty)}</td><td class="r">${won(it.price)}원</td><td class="r">${won(num(it.qty)*num(it.price))}원</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <div style="text-align:right;margin-top:12px;font-size:13.5px;line-height:1.7">
+        공급가액: <b>${won(c.supply)}원</b><br>
+        부가세: <b>${won(c.vat)}원</b><br>
+        합계금액: <b style="font-size:16px">${won(c.total)}원</b>
+      </div>
+      ${q.memo ? `<p style="margin-top:12px;font-size:12.5px;color:#444">비고: ${esc(q.memo)}</p>` : ''}
+    </div>`;
+}
+function openQuotePreview(id){
+  state.previewQuoteId = id;
+  const q = state.quotes.find(x => x.id === id);
+  if (!q) return;
+  document.getElementById('quotePreviewBody').innerHTML = buildQuoteHtml(q);
+  const cBtn = document.getElementById('btnQuoteConvert');
+  cBtn.disabled = !!q.converted_invoice_id;
+  cBtn.textContent = q.converted_invoice_id ? '전환됨' : '청구서로 전환';
+  openSheet('quotePreviewSheet');
+}
+document.getElementById('btnQuoteEdit').onclick = () => openQuoteSheet(state.previewQuoteId);
+document.getElementById('btnQuotePrint').onclick = () => {
+  const q = state.quotes.find(x => x.id === state.previewQuoteId);
+  if (!q) return;
+  document.getElementById('printArea').innerHTML = buildQuoteHtml(q);
+  window.print();
+};
+document.getElementById('btnQuoteConvert').onclick = async () => {
+  const q = state.quotes.find(x => x.id === state.previewQuoteId);
+  if (!q || q.converted_invoice_id) return;
+  const iid = uid('inv');
+  const { error: e1 } = await sb.from('ledger_invoices').insert({
+    id: iid, user_id: state.user.id, inv_no: nextInvNo(), date: todayStr(),
+    client: q.client, client_bizno: q.client_bizno || '', client_email: q.client_email || '',
+    vat_mode: q.vat_mode || 'excl', items: q.items || [],
+    memo: [q.memo, `견적서 ${q.quote_no} 전환`].filter(Boolean).join(' · ')
+  });
+  if (e1){ toast('청구서 전환 실패: ' + e1.message); return; }
+  await sb.from('ledger_quotes').update({ converted_invoice_id: iid }).eq('id', q.id);
+  closeAllSheets();
+  toast('청구서로 전환했어요! 청구서 탭에서 확인해 보세요.');
   await loadAll();
 };
 
@@ -1473,6 +1774,7 @@ document.getElementById('btnPrintMonthly').onclick = () => {
 [
   ['entrySheet', 'eSave'],
   ['clientSheet', 'cSave'],
+  ['quoteSheet', 'qSave'],
   ['invSheet', 'iSave']
 ].forEach(([sheetId, saveId]) => {
   const sheet = document.getElementById(sheetId);
